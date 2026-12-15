@@ -113,7 +113,7 @@ const CACHE="pm.cache.v1";let moiId=null,canal=null,places=null;
 const D={
  demo:false,
  entete:()=>`<span class="qui ${S.moi}">${nom(S.moi)}</span>`,
- pied:()=>`<button class="btn v" data-a="sortir">Changer de personne</button><p class="gris">Films, séries et affiches : TMDB. Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.</p>`,
+ pied:()=>`<button class="btn v" data-a="sortir">Me déconnecter</button><p class="gris">Films, séries et affiches : TMDB. Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.</p>`,
  async lire(){
   if(!places)places=ok(await sb.from("places").select("*"));
   const [t,v]=(await Promise.all([sb.from("titres").select("*").is("retire_le",null).order("ajoute_le",{ascending:false}),sb.from("votes").select("*")])).map(ok);
@@ -142,27 +142,11 @@ const D={
  async sortir(){await sb.auth.signOut({scope:"local"});try{localStorage.removeItem(CACHE)}catch{}location.reload()}
 };
 function accueil(html){ferme();$("#nav").hidden=true;$("#tel").innerHTML="";$("#main").innerHTML=`<div class="soir">${BAC}${html}</div>`}
-// Entrée : le code commun une seule fois par téléphone, puis on choisit qui on est. Ensuite le téléphone s'en souvient.
-const REFUS={code:"Mauvais code. Bien tenté.",trop:"Trop d'essais ratés. Le videur vous attend dans une heure.",code_absent:"Le code de la salle n'est pas encore réglé dans Supabase.",compte:"Aucun compte libre pour cette place."};
-async function demande(corps){const r=ok(await sb.functions.invoke("guichet",{body:corps}));if(r.erreur)throw Object.assign(new Error(r.erreur),{vanne:REFUS[r.erreur]});return r}
-const PANNE="Le guichet ne répond pas. Vérifie ta connexion et réessaie.";
-function guichet(){
- accueil(`<h2>Le mot de passe de la salle ?</h2><p class="gris">Une seule fois sur ce téléphone. Après, c'est entrée libre.</p><form id="login"><label>Code secret<input id="code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required></label><p id="err" role="alert"></p><button class="btn">Laissez-moi entrer</button></form><button class="fer" id="mailv">Entrer avec mon e-mail</button>`);
- $("#mailv").onclick=()=>guichetMail();
- $("#login").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("button"),code=$("#code").value;b.disabled=true;
-  try{quiEsTu(code,(await demande({code})).places)}catch(x){b.disabled=false;$("#err").textContent=x.vanne||PANNE}}}
-function quiEsTu(code,l){
- accueil(`<h2>Tu es qui, toi ?</h2><p class="gris">Sois honnête, l'autre le saura.</p><div class="duo">${l.map(x=>`<button class="btn ${x.qui}" data-q="${esc(x.qui)}">${esc(x.nom)}</button>`).join("")}</div><p id="err" role="alert"></p>`);
- const bs=[...$("#main").querySelectorAll("[data-q]")];
- bs.forEach(b=>b.onclick=async()=>{bs.forEach(x=>x.disabled=true);
-  try{const{ticket}=await demande({code,qui:b.dataset.q});const{error}=await sb.auth.verifyOtp({token_hash:ticket,type:"email"});if(error)throw error;await entrer()}
-  catch(x){console.error(x);bs.forEach(y=>y.disabled=false);const p=$("#err");if(p)p.textContent=x.vanne||PANNE}})}
-function guichetMail(){
- accueil(`<h2>Vos tickets, s'il vous plaît</h2><form id="login"><label>E-mail<input id="mail" type="email" autocomplete="username" required></label><label>Mot de passe<input id="mdp" type="password" autocomplete="current-password" required></label><p id="err" role="alert"></p><button class="btn">Entrer dans la salle</button></form><button class="fer" id="codev">Entrer avec le code</button>`);
- $("#codev").onclick=()=>guichet();
+function guichet(msg=""){
+ accueil(`<h2>Vos tickets, s'il vous plaît</h2><p class="gris">Salle privée, deux places, zéro pub.</p><form id="login"><label>E-mail<input id="mail" type="email" autocomplete="username" required></label><label>Mot de passe<input id="mdp" type="password" autocomplete="current-password" required></label><p id="err" role="alert">${esc(msg)}</p><button class="btn">Entrer dans la salle</button></form>`);
  $("#login").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;
   const{error}=await sb.auth.signInWithPassword({email:$("#mail").value.trim(),password:$("#mdp").value});
-  if(error){b.disabled=false;$("#err").textContent=error.status===400?"Ticket refusé. E-mail ou mot de passe incorrect.":PANNE}else entrer()}}
+  if(error){b.disabled=false;$("#err").textContent=error.status===400?"Ticket refusé. E-mail ou mot de passe incorrect.":"Le guichet ne répond pas. Vérifie ta connexion et réessaie."}else entrer()}}
 async function entrer(){
  const{data:{session}}=await sb.auth.getSession();if(!session)return guichet();moiId=session.user.id;places=null;
  try{const c=JSON.parse(localStorage.getItem(CACHE));if(c){S=c;rendu()}}catch{}
