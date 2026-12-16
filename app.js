@@ -14,10 +14,12 @@ const AJOUTE=["Ajouté. Plus moyen de faire semblant de ne pas connaître.","Ajo
 const ATTENTE=n=>hasard([`${n} a déjà noté et te regarde fixement.`,`${n} a déjà noté. Pas de pression.`,`${n} attend ta note en mangeant tes Maltesers.`]);
 
 // ---------- État ----------
-let S={moi:"g",noms:{g:"",l:""},items:[],soir:{id:null,par:null,ref:[]},jok:[]},vue="voir",fk="tous",env="",temps=0,plats=new Set(),tt,nt=null,sur=false,attentes={};
+let S={moi:"g",noms:{g:"",l:""},items:[],soir:{id:null,par:null,ref:[]},jok:[],abos:{g:[],l:[]},pile:null},vue="voir",fk="tous",env="",temps=0,plats=new Set(),tt,nt=null,sur=false,attentes={};
 const autre=()=>S.moi==="g"?"l":"g",it=id=>S.items.find(i=>i.id===id),nom=q=>esc(S.noms[q]),revele=f=>f.a.g&&f.a.l;
 try{plats=new Set((JSON.parse(localStorage.getItem("pm.plats"))||[]).filter(x=>PLAT[x]))}catch{}
 const ou=f=>f.ou.length?f.ou.map(x=>x==="autre"&&f.lx?f.lx:PLAT[x]).join(", "):f.lx||(f.lm?"Nulle part en streaming":"");
+const AB=["netflix","canal","disney","prime"],tousAbos=()=>AB.filter(a=>S.abos.g.includes(a)||S.abos.l.includes(a));
+const ORI={match:"Un match de vous deux",seau:"Imposé par le seau",surprise:"Une surprise du seau"},par=f=>f.or?ORI[f.or]:"Proposé par "+nom(f.by),faute=f=>f.or==="match"?"votre faute à tous les deux":f.or?"la faute du seau":"la faute de "+nom(f.by);
 // Séries : une position = [saison, épisode] du dernier épisode vu
 const pos=x=>x?x[0]*1e4+x[1]:0,lib=x=>x?`S${x[0]} É${x[1]}`:"pas commencé",enCours=f=>f.k==="série"&&!f.seen&&(f.pr.g||f.pr.l);
 function suivant(sa,x){if(!x)return[1,1];const[a,e]=x;if(!sa[a-1]||e<sa[a-1])return[a,e+1];return a<sa.length?[a+1,1]:null}
@@ -53,15 +55,16 @@ voir(){
  const l=S.items.filter(i=>!i.seen),ec=l.filter(enCours),r=l.filter(i=>fk==="tous"||i.k===fk||i.by===fk);
  return`<div class="tete"><h2>À voir</h2><button class="btn" data-a="ajout">Ajouter</button></div>
  <div class="filtres">${[["tous","Tout ("+l.length+")"],["film","Films"],["série","Séries"],["g","Idées de "+nom("g")],["l","Idées de "+nom("l")]].map(([v,t])=>puce("fk",v,t,fk===v)).join("")}</div>
- ${banniere()}${ec.length&&(fk==="tous"||fk==="série")?`<h3 style="margin-top:0">Séries en cours</h3>${ec.map(f=>`<div class="vu ser"><button class="nu" data-a="fiche" data-v="${f.id}" aria-label="${esc(f.t)}">${aff(f)}</button><span><b>${esc(f.t)}</b><span class="gris">${nom("g")} ${lib(f.pr.g)}, ${nom("l")} ${lib(f.pr.l)}${avance(f)?"<br>"+avance(f):""}</span></span>${fini(f)?`<button class="btn" data-a="vu" data-v="${f.id}">Noter</button>`:`<button class="btn" data-a="duo" data-v="${f.id}" aria-label="Épisode suivant vu ensemble">+1 à deux</button>`}</div>`).join("")}<h3>Toute la liste</h3>`:""}
- ${r.length?`<div class="grille">${r.map(f=>`<button class="film" data-a="fiche" data-v="${f.id}">${aff(f,`<span class="par ${f.by}" title="Proposé par ${nom(f.by)}">${esc(S.noms[f.by][0])}</span>`)}<b>${esc(f.t)}</b><span>${duree(f)}${ou(f)?"<br>"+esc(ou(f)):""}</span></button>`).join("")}</div>`:`<div class="vide"><p>${l.length?VIDES.filtre:VIDES.voir}</p><button class="btn" data-a="ajout">Ajouter un titre</button></div>`}`},
+ ${banniere()}${l.length&&l.length<3?`<button class="ban" data-a="dating"><b>Plus que ${l.length} titre${l.length>1?"s":""}</b><span>Après, il faudra se parler. Touche ici pour refaire le plein.</span></button>`:""}${ec.length&&(fk==="tous"||fk==="série")?`<h3 style="margin-top:0">Séries en cours</h3>${ec.map(f=>`<div class="vu ser"><button class="nu" data-a="fiche" data-v="${f.id}" aria-label="${esc(f.t)}">${aff(f)}</button><span><b>${esc(f.t)}</b><span class="gris">${nom("g")} ${lib(f.pr.g)}, ${nom("l")} ${lib(f.pr.l)}${avance(f)?"<br>"+avance(f):""}</span></span>${fini(f)?`<button class="btn" data-a="vu" data-v="${f.id}">Noter</button>`:`<button class="btn" data-a="duo" data-v="${f.id}" aria-label="Épisode suivant vu ensemble">+1 à deux</button>`}</div>`).join("")}<h3>Toute la liste</h3>`:""}
+ ${r.length?`<div class="grille">${r.map(f=>`<button class="film" data-a="fiche" data-v="${f.id}">${aff(f,`<span class="par ${f.by||"m"}" title="${par(f)}">${f.or==="match"?"♥":f.or?"?":esc(S.noms[f.by][0])}</span>`)}<b>${esc(f.t)}</b><span>${duree(f)}${ou(f)?"<br>"+esc(ou(f)):""}</span></button>`).join("")}</div>`:`<div class="vide"><p>${l.length?VIDES.filtre:VIDES.voir}</p><button class="btn" data-a="ajout">Ajouter un titre</button>${l.length?"":`<button class="btn j" data-a="dating">Trouver des idées à deux</button>`}</div>`}`},
 soir(){
  let f=S.soir.id&&it(S.soir.id);if(f&&f.seen)f=null;const n=choix().length,jk=q=>`${nom(q)} : ${grille(q)?"joker grillé":"joker en poche"}`;
- if(f){let h=0;for(const c of f.id)h+=c.charCodeAt(0);return`<div class="soir"><h2>Ce soir, c'est décidé</h2><p><b>${ORACLE[h%ORACLE.length]}</b></p><div class="pop">${aff(f)}</div><div><h3 style="margin:0 0 4px;font-size:26px">${esc(f.t)}</h3><p class="gris">${duree(f)}${ou(f)?". "+esc(ou(f)):""}<br>Tiré par ${nom(S.soir.par)}. Si c'est nul, c'est la faute de ${nom(f.by)}.</p></div>
+ if(f){let h=0;for(const c of f.id)h+=c.charCodeAt(0);return`<div class="soir"><h2>Ce soir, c'est décidé</h2><p><b>${ORACLE[h%ORACLE.length]}</b></p><div class="pop">${aff(f)}</div><div><h3 style="margin:0 0 4px;font-size:26px">${esc(f.t)}</h3><p class="gris">${duree(f)}${ou(f)?". "+esc(ou(f)):""}<br>Tiré par ${nom(S.soir.par)}. Si c'est nul, c'est ${faute(f)}.</p></div>
   <div class="row"><button class="btn" data-a="fiche" data-v="${f.id}">Vendu !</button>${grille(S.moi)?`<button class="btn v" disabled>Joker grillé jusqu'au 1er</button>`:`<button class="btn j" data-a="joker" data-v="${f.id}">Jouer mon joker</button>`}</div>
   <button class="fer" data-a="accord">On change d'avis tous les deux</button><p class="gris">${jk("g")}. ${jk("l")}.<br>Un joker chacun par mois. Sans joker, on subit.</p></div>`}
- return`<div class="soir"><h2>On regarde quoi ce soir ?</h2>${S.soir.ref.length?`<p><b>Veto ! ${S.soir.ref.length>1?"Vous êtes pénibles, tous les deux.":"Le seau encaisse et propose autre chose."}</b></p>`:""}${BAC}<button class="btn j" data-a="tirer" ${n?"":"disabled"}>${n?"Plonger la main dans le seau":"Le seau est vide, soyez moins difficiles"}</button>
+ return`<div class="soir"><h2>On regarde quoi ce soir ?</h2>${S.soir.ref.length?`<p><b>Veto ! ${S.soir.ref.length>1?"Vous êtes pénibles, tous les deux.":"Le seau encaisse et propose autre chose."}</b></p>`:""}${BAC}<button class="btn j" data-a="tirer" ${n?"":"disabled"}>${n?"Plonger la main dans le seau":"Le seau est vide"}</button>
  <p class="gris">${n} titre${n>1?"s":""} dans le seau. Le tirage s'affiche sur vos deux téléphones, et il est définitif. Enfin, sauf joker.</p>
+ ${panne()}
  <fieldset><legend>Sur quoi ?</legend><div class="filtres">${puce("plat","","Partout",!plats.size)}${Object.entries(PLAT).map(([k,v])=>puce("plat",k,v,plats.has(k))).join("")}</div></fieldset>
  <fieldset><legend>Une envie ?</legend><div class="filtres">${puce("env","","Peu importe, t'façon",!env)}${Object.entries(ENV).map(([k,v])=>puce("env",k,v,env===k)).join("")}</div></fieldset>
  <fieldset><legend>Combien de temps avant que quelqu'un s'endorme ?</legend><div class="filtres">${[[0,"On tient la nuit"],[120,"Moins de 2 h"],[60,"Moins d'1 h"]].map(([v,t])=>puce("temps",v,t,temps===v)).join("")}</div></fieldset>
@@ -96,14 +99,41 @@ function rendu(haut){
 const dlg=$("#dlg"),ouvre=h=>{const t=$("#toast");if(dlg.contains(t))$("#app").append(t);dlg.innerHTML=`<div class="in">${h}</div>`;if(dlg.open&&!t.hidden)dlg.append(t);if(!dlg.open)dlg.showModal();dlg.scrollTop=0},ferme=()=>{if(dlg.open)dlg.close()};
 const entete=t=>`<div class="entete"><h2>${t}</h2><button class="fer" data-a="fermer">Fermer</button></div>`;
 function toast(t,undo){const e=$("#toast");e.innerHTML=`<span>${esc(t)}</span>${undo?"<button>Annuler</button>":""}`;(dlg.open?dlg:$("#app")).append(e);e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,6000);if(undo)e.querySelector("button").onclick=()=>{e.hidden=true;tente(undo)}}
-dlg.addEventListener("close",()=>$("#app").append($("#toast")));
+dlg.addEventListener("close",()=>{enDate=false;$("#app").append($("#toast"))});
 // Toute écriture passe ici : en cas de panne, on le dit et on ne fait pas semblant
 async function tente(fn){try{await fn();await recharge();return true}catch(e){console.error(e);toast(e.vanne||"Raté, le projectionniste ne répond pas. Vérifie ta connexion.");return false}}
-async function recharge(){S=await D.lire();rendu()}
+async function recharge(){const av=S;S=await D.lire();rendu();
+ // L'autre vient de dire oui : le match s'annonce aussi ici
+ const m=av.pile&&S.pile&&av.pile.id===S.pile.id&&S.pile.idees.find(i=>i.match&&i.avis==="oui"&&!fetes.has(i.id)&&it(i.match)&&!av.pile.idees.find(x=>x.id===i.id)?.match&&av.pile.idees.find(x=>x.id===i.id)?.avis==="oui");
+ if(m){if(enDate&&dlg.open&&!aJuger().length)dater();else{fete(m.id);toast(`Match ! ${S.noms[autre()]} veut aussi voir « ${m.t} ».`)}}
+ else if(enDate&&dlg.open&&S.pile&&!aJuger().length&&av.pile&&reste(autre())!==av.pile.reste[autre()])dater()}
 
-function fiche(id){const f=it(id);if(!f)return;sur=false;const ok=revele(f);ouvre(`${entete(esc(f.t))}<div class="fiche">${aff(f)}<div><p class="gris">${f.k==="film"?"Film":"Série"}${f.y?", "+f.y:""}<br>${duree(f)}<br>Proposé par ${nom(f.by)}</p>${ou(f)?`<p><b>Où le voir</b><br>${esc(ou(f))}</p>`:""}</div></div>${f.s?`<p>${esc(f.s)}</p>`:""}
+function fiche(id){const f=it(id);if(!f)return;sur=false;const ok=revele(f);ouvre(`${entete(esc(f.t))}<div class="fiche">${aff(f)}<div><p class="gris">${f.k==="film"?"Film":"Série"}${f.y?", "+f.y:""}<br>${duree(f)}<br>${par(f)}</p>${ou(f)?`<p><b>Où le voir</b><br>${esc(ou(f))}</p>`:""}</div></div>${f.s?`<p>${esc(f.s)}</p>`:""}
  ${f.seen?(ok?`<p class="verdict pop">${verdict(Math.abs(f.n.g-f.n.l))}</p>`+["g","l"].map(q=>`<div class="avis">${pastille(q,f.n[q])}<p><b>${nom(q)}</b>${f.v[q]?` <span class="gris">(a retourné sa veste${f.v[q]>1?" "+f.v[q]+" fois":""})</span>`:""}<br>${esc(f.c[q]||NOTES[f.n[q]])}</p></div>`).join("")+resultatPari(f):`<p>Ta note est au coffre. Tout se dévoile dès que ${nom(autre())} aura voté.</p>`)+`<div class="row"><button class="btn" data-a="noter" data-v="${id}">${ok?"Retourner ma veste":"Changer ma note"}</button><button class="btn v" data-a="revoir" data-v="${id}">Remettre à voir</button></div>`
  :`${f.k==="série"?blocSerie(f):""}${blocPari(f)}<details id="corr"><summary>Corriger où le voir</summary><div class="filtres">${Object.entries(PLAT).map(([k,v])=>puce("lieu",f.id+"|"+k,v,f.ou.includes(k))).join("")}</div></details><div class="row"><button class="btn" data-a="vu" data-v="${id}">Ça y est, on l'a vu</button><button class="btn v" data-a="suppr" data-v="${id}">Retirer de la liste</button></div>`}`)}
+// ---------- Panne d'inspiration : speed dating et surprise ----------
+const reste=q=>S.pile?S.pile.reste[q]:0,aJuger=()=>S.pile?S.pile.idees.filter(i=>!i.avis&&!i.ferme):[];
+const panne=()=>`<section class="serie panne"><h3>Rien ne vous tente ?</h3><p class="gris">${S.pile&&aJuger().length?`Il te reste ${aJuger().length} film${aJuger().length>1?"s":""} à juger. ${reste(autre())?"":nom(autre())+" a fini et s'impatiente."}`:"Faites défiler des idées chacun sur votre téléphone. Deux oui, et c'est un match."}</p><div class="row"><button class="btn" data-a="dating">${S.pile&&aJuger().length?"Continuer le speed dating":"Speed dating ciné"}</button><button class="btn v" data-a="surprise">Surprends-nous</button></div></section>`;
+let datK="film",enDate=false,fetes=new Set();try{fetes=new Set(JSON.parse(localStorage.getItem("pm.fetes"))||[])}catch{}
+const fete=id=>{fetes.add(id);try{localStorage.setItem("pm.fetes",JSON.stringify([...fetes].slice(-60)))}catch{}};
+const abosHtml=()=>`<p><b>Mes abonnements</b><br><span class="gris">${S.abos[autre()].length?`Ceux de ${nom(autre())} comptent aussi : ${S.abos[autre()].map(a=>PLAT[a]).join(", ")}.`:`${nom(autre())} cochera les siens sur son téléphone.`}</span></p><div class="filtres">${AB.map(a=>puce("abo",a,PLAT[a],S.abos[S.moi].includes(a))).join("")}</div>`;
+function preparer(){enDate=false;ouvre(`${entete("Speed dating ciné")}<p>Dix inconnus, trois réponses possibles, aucune pitié. Vos choix restent secrets jusqu'au match.</p>
+ <div class="filtres">${[["film","Des films"],["série","Des séries"]].map(([v,t])=>puce("datk",v,t,datK===v)).join("")}</div>
+ <div class="filtres">${puce("date","","Peu importe",!env)}${Object.entries(ENV).map(([k,v])=>puce("date",k,v,env===k)).join("")}</div>${abosHtml()}
+ <button class="btn" data-a="lancer">Faites entrer les candidats</button>`)}
+function dater(){
+ const p=S.pile;if(!p)return preparer();enDate=true;
+ const m=p.idees.find(i=>i.match&&i.avis==="oui"&&!fetes.has(i.id)&&it(i.match));
+ if(m){fete(m.id);return ouvre(`${entete("C'est un match !")}<div class="soir"><div class="pop">${aff(m)}</div><h3 style="margin:0">${esc(m.t)}</h3><p>${hasard(["Vous êtes d'accord. Notez la date, ça n'arrivera pas souvent.","Deux oui. Le maire est prévenu.","Enfin un point commun."])}</p><div class="row"><button class="btn" data-a="cesoir" data-v="${m.match}">On le regarde ce soir</button><button class="btn v" data-a="dating">Garder pour plus tard</button></div></div>`)}
+ const l=aJuger(),i=l[0],faits=p.idees.filter(x=>x.avis||x.ferme).length;
+ if(i)return ouvre(`${entete(`Candidat ${faits+1} sur ${p.idees.length}`)}<div class="fiche">${aff(i)}<div><h3 style="margin:0">${esc(i.t)}</h3><p class="gris">${i.y||""}<br>${duree(i)}<br>${esc(ou(i))}</p></div></div><p class="syn">${esc(i.s)}</p><div class="avis3"><button class="btn v" data-a="avis" data-v="non">Plutôt mourir</button><button class="btn v" data-a="avis" data-v="vu">Déjà vu</button><button class="btn" data-a="avis" data-v="oui">Oui !</button></div>`);
+ const ms=p.idees.filter(x=>x.match&&x.or!=="seau"&&it(x.match)),liste=ms.length?`<p><b>${ms.length} match${ms.length>1?"s":""}</b> : ${ms.map(x=>esc(x.t)).join(", ")}.</p>`:"";
+ if(reste(autre()))return ouvre(`${entete("Tu as fini")}${liste}<p>${nom(autre())} a encore ${reste(autre())} candidat${reste(autre())>1?"s":""} à juger. Va lui tenir le téléphone.</p><button class="btn v" data-a="fermer">J'attends</button>`);
+ ouvre(`${entete(ms.length?"Les jeux sont faits":"Zéro match")}${liste||`<p>${hasard(["Dix candidats, aucun terrain d'entente. Impressionnant.","Même le seau est gêné."])}</p>`}${ms.length?`<button class="btn" data-a="versoir">Tirer le film de ce soir</button>`:`<button class="btn j" data-a="trancher">Que le seau tranche</button>`}<button class="btn v" data-a="preparer">Dix autres candidats</button>`)}
+async function proposer(n){
+ const l=S.items.filter(f=>revele(f)&&f.n.g>=8&&f.n.l>=8&&f.tm&&f.k===datK),g=[];while(l.length&&g.length<3)g.push(l.splice(Math.floor(Math.random()*l.length),1)[0].tm);
+ const r=await D.idees({k:datK,envie:env,temps,abos:tousAbos(),graines:g,n});
+ if(!r.length)throw Object.assign(new Error("vide"),{vanne:"Personne ne s'est présenté au casting. Change d'envie ou de durée."});return r}
 function blocSerie(f){const x=f.pr[S.moi],t=avance(f);return`<section class="serie"><b>Où on en est</b><p>${["g","l"].map(q=>`${nom(q)} : <b>${lib(f.pr[q])}</b>`).join("<br>")}</p>${t?`<p class="verdict">${t}</p>`:""}${fini(f)?"<p>Terminée tous les deux. À vos notes !</p>":`<div class="row"><button class="btn" data-a="duo" data-v="${f.id}">+1 vu ensemble</button>${suivant(f.sa,x)?`<button class="btn v" data-a="solo" data-v="${f.id}">+1 sans l'autre (j'avoue)</button>`:""}</div>`}
  <details><summary>Corriger ma position</summary><div class="posi"><label>Saison<input id="sai" type="number" inputmode="numeric" min="1" max="100" value="${x?x[0]:1}"></label><label>Épisode<input id="epi" type="number" inputmode="numeric" min="0" max="5000" value="${x?x[1]:0}"></label><button class="btn v" data-a="posi" data-v="${f.id}">OK</button></div></details></section>`}
 function noter(id){const f=it(id);if(!f)return;nt=f.n[S.moi];ouvre(`${entete("Ta note")}<p><b>${esc(f.t)}</b><br><span class="gris">${revele(f)?"Attention, ce sera écrit que tu as changé d'avis.":`Top secret : ${nom(autre())} ne verra rien avant d'avoir voté aussi.`}</span></p><div class="dix" role="group" aria-label="Note sur 10">${[...Array(10)].map((_,i)=>`<button data-a="n" data-v="${i+1}" aria-pressed="${nt===i+1}">${i+1}</button>`).join("")}</div><p id="dit" role="status"><b>${nt?NOTES[nt]:"Alors ? Sois honnête."}</b></p>${blocPari(f)}<label>Ta critique de grand professionnel (facultatif)<input id="com" maxlength="140" value="${esc(f.c[S.moi])}"></label><button class="btn" id="okn" data-a="valider" data-v="${id}" ${nt==null?"disabled":""}>C'est mon dernier mot</button>`)}
@@ -124,8 +154,17 @@ const A={
  async posi(v){const a=Math.trunc(+$("#sai").value),e=Math.trunc(+$("#epi").value);if(!(a>=1&&a<=100&&e>=0&&e<=5000))return toast("Cette saison n'existe que dans ta tête.");await avancer(v,[S.moi],e?[a,e]:a>1?[a-1,it(v).sa[a-2]||1]:null)},
  async joker(v,b){if(b.dataset.sur!=="1"){b.dataset.sur="1";b.textContent="Sûr ? Il n'y en a qu'un par mois";return}if(await tente(()=>D.joker(v)))toast("JOKER ! Ce film ne passera pas ce soir.")},
  async accord(v,b){if(b.dataset.sur!=="1"){b.dataset.sur="1";b.textContent=`Juré, ${S.noms[autre()]} est d'accord ?`;return}await tente(()=>D.tirer(null))},
+ dating(){return S.pile?dater():preparer()},preparer,
+ datk(v){datK=v;preparer()},date(v){env=v;preparer();rendu()},
+ async abo(v){const l=S.abos[S.moi],n=l.includes(v)?l.filter(x=>x!==v):[...l,v];if(await tente(()=>D.abonner(n)))preparer()},
+ async lancer(v,b){b.disabled=true;b.textContent="Casting en cours…";const ok=await tente(async()=>{const l=await proposer(10);await D.empiler(l)});if(ok)dater();else{b.disabled=false;b.textContent="Faites entrer les candidats"}},
+ async avis(v){const i=aJuger()[0];if(i&&await tente(()=>D.juger(i.id,v)))dater()},
+ async trancher(){let t;if(await tente(async()=>{t=await D.trancher(S.pile.id)})){if(!t)return toast("Pas un seul oui. Vous êtes impossibles. Dix autres candidats ?");enDate=false;ferme();vue="soir";rendu(1)}},
+ async cesoir(v){if(await tente(()=>D.tirer(v))){enDate=false;ferme();vue="soir";rendu(1)}},
+ versoir(){enDate=false;ferme();vue="soir";rendu(1)},
+ async surprise(v,b){if(!tousAbos().length)return preparer();b.disabled=true;b.textContent="Le seau réfléchit…";if(await tente(async()=>{const[f]=await proposer(1);await D.tirer(await D.ajouter({...f,or:"surprise"}))})){vue="soir";rendu(1);toast("Le seau a choisi. Ne discutez pas.")}else rendu()},
  bilan,async sauver(){await D.sauver()},
- ajout,fiche,noter,fermer:ferme,moi(v){D.changer(v);attentes={};recharge()},
+ ajout,fiche,noter,fermer:ferme,moi(v){D.changer(v);fetes=new Set();attentes={};recharge()},
  plus(v){return nouveau(trouves[v])},main(v){const t=$("#q").value.trim();if(t)return nouveau({t,y:null,m:null,k:v,mo:[],s:"",p:null,tm:null})},
  async tirer(){const l=choix();if(l.length){await tente(()=>D.tirer(hasard(l).id));await recharge().catch(()=>{});$("#main").scrollTop=0}},
  async vu(v){if(await tente(()=>D.vu(v,true))){vue="vus";rendu(1);noter(v)}},
@@ -156,8 +195,8 @@ function bilan(v){const an=+v,vus=S.items.filter(f=>anVu(f)===an),l=notesDe(an);
  const moy=l.reduce((t,f)=>t+ecart(f),0)/l.length,fr=x=>x.toLocaleString("fr-FR",{maximumFractionDigits:1});
  pages=[{g:an,t:"Votre année ciné",p:`${nom("g")} et ${nom("l")}, une année de pop-corn, de Maltesers et de mauvaise foi.`,i:BAC},
   {g:vus.length,t:vus.length>1?"titres vus ensemble":"titre vu ensemble",p:`${[nf&&pl(nf,"film"),ns&&pl(ns,"série")].filter(Boolean).join(" et ")}.${h?` Environ ${h} h à fixer un écran plutôt que de se regarder dans les yeux.`:""}`},
-  {t:"Le chef-d'œuvre",f:top,g:`${fr(som(top)/2)}/10`,p:`Proposé par ${nom(top.by)}, qui va en parler jusqu'en ${an+1}.`},
-  {t:"Le navet",f:bas,g:`${fr(som(bas)/2)}/10`,p:`Proposé par ${nom(bas.by)}. On ne juge pas. Enfin si, justement.`},
+  {t:"Le chef-d'œuvre",f:top,g:`${fr(som(top)/2)}/10`,p:top.or?`${par(top)}. Vous allez en parler jusqu'en ${an+1}.`:`Proposé par ${nom(top.by)}, qui va en parler jusqu'en ${an+1}.`},
+  {t:"Le navet",f:bas,g:`${fr(som(bas)/2)}/10`,p:`${par(bas)}. On ne juge pas. Enfin si, justement.`},
   ecart(cl)>1&&{t:"La plus grosse dispute",f:cl,g:`${cl.p1.g} contre ${cl.p1.l}`,p:verdict(ecart(cl))},
   ve&&{t:"La veste de l'année",f:ve.f,g:`${ve.f.p1[ve.q]} → ${ve.f.n[ve.q]}`,p:`${nom(ve.q)} a changé d'avis. Aucun rapport avec la note de l'autre, évidemment.`},
   hm&&{g:HU[hm],t:"Votre profil psychologique",p:`${hu[hm]} titre${hu[hm]>1?"s":""} sur ${l.length} dans cette humeur. Le docteur est confiant.`},
@@ -172,23 +211,22 @@ $("#bil").addEventListener("click",e=>{const b=e.target.closest("[data-b]");if(!
 // Liaison avec Supabase. La clé ci-dessous est publique par nature : ce sont les règles de la base qui protègent les données.
 const sb=supabase.createClient("https://gjtkswsetudfemhlogsc.supabase.co","sb_publishable_sxL1xSejuYuCrOD4Y2O8Sw_knLBP-2C");
 const ok=({data,error})=>{if(error){if(error.code==="23505")error.vanne="Il est déjà dans la liste. Quelqu'un a eu l'idée avant toi.";throw error}return data};
-const CACHE="pm.cache.v2";let moiId=null,canal=null,places=null;
+const CACHE="pm.cache.v3";let moiId=null,canal=null,places=null;
 const D={
  demo:false,
  entete:()=>`<span class="qui ${S.moi}">${nom(S.moi)}</span>`,
  pied:()=>`<button class="btn v" data-a="sortir">Me déconnecter</button><button class="btn v" data-a="sauver">Télécharger une sauvegarde</button><p class="gris">Une copie complète est aussi faite chaque nuit dans votre base.</p><p class="gris">Films, séries et affiches : TMDB. Plateformes : JustWatch. Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.</p>`,
  async lire(){
-  if(!places)places=ok(await sb.from("places").select("*"));
-  const [t,v,pr,pa,so,jo]=(await Promise.all([sb.from("titres").select("*").is("retire_le",null).order("ajoute_le",{ascending:false}),sb.from("votes").select("*"),sb.from("progres").select("*"),sb.from("paris").select("*"),sb.from("soirees").select("*").eq("jour",soiree()),sb.from("jokers").select("*")])).map(ok);
-  const moi=places.find(p=>p.user_id===moiId).qui,noms=Object.fromEntries(places.map(p=>[p.qui,p.nom]));
-  const items=t.map(r=>{const f={id:r.id,tm:r.tmdb_id,t:r.titre,y:r.annee,m:r.minutes,k:r.genre,mo:r.envies,s:r.resume,p:r.affiche,by:r.par,seen:r.vu_le?Date.parse(r.vu_le):null,a:{g:r.vote_g,l:r.vote_l},n:{g:null,l:null},c:{g:"",l:""},v:{g:0,l:0},p1:{g:null,l:null},pr:{g:null,l:null},pa:{g:null,l:null},ou:r.plateformes,lx:r.lieux,lm:r.lieux_maj?Date.parse(r.lieux_maj):null,man:r.lieux_main,sa:r.saisons};
+  const [t,v,pr,pa,so,jo,pi,pc]=(await Promise.all([sb.from("titres").select("*").is("retire_le",null).order("ajoute_le",{ascending:false}),sb.from("votes").select("*"),sb.from("progres").select("*"),sb.from("paris").select("*"),sb.from("soirees").select("*").eq("jour",soiree()),sb.from("jokers").select("*"),sb.from("piles").select("*,idees(*,avis(avis))").gt("le",new Date(Date.now()-2592e5).toISOString()).order("le",{ascending:false}).limit(1),sb.from("places").select("*")])).map(ok);
+  places=pc;const moi=places.find(p=>p.user_id===moiId).qui,noms=Object.fromEntries(places.map(p=>[p.qui,p.nom]));
+  const items=t.map(r=>{const f={id:r.id,tm:r.tmdb_id,t:r.titre,y:r.annee,m:r.minutes,k:r.genre,mo:r.envies,s:r.resume,p:r.affiche,by:r.origine?null:r.par,or:r.origine,seen:r.vu_le?Date.parse(r.vu_le):null,a:{g:r.vote_g,l:r.vote_l},n:{g:null,l:null},c:{g:"",l:""},v:{g:0,l:0},p1:{g:null,l:null},pr:{g:null,l:null},pa:{g:null,l:null},ou:r.plateformes,lx:r.lieux,lm:r.lieux_maj?Date.parse(r.lieux_maj):null,man:r.lieux_main,sa:r.saisons};
    for(const x of v)if(x.titre_id===r.id){f.n[x.qui]=x.note;f.c[x.qui]=x.mot;f.v[x.qui]=x.vestes;f.p1[x.qui]=x.premiere??x.note}
    for(const x of pr)if(x.titre_id===r.id)f.pr[x.qui]=[x.saison,x.episode];for(const x of pa)if(x.titre_id===r.id)f.pa[x.qui]=x.pari;
    // Les deux lectures ne sont pas simultanées : on ne dévoile que si les deux notes sont là
    for(const q of ["g","l"])if(q===moi||f.n[q]!=null)f.a[q]=f.n[q]!=null;
    if(f.a.g&&f.a.l&&(f.n.g==null||f.n.l==null))f.a[moi]=false;
    return f});
-  const s={moi,noms,items,soir:so[0]?{existe:true,id:so[0].titre_id,par:so[0].par,ref:so[0].refuses}:{existe:false,id:null,par:null,ref:[]},jok:jo.map(j=>({q:j.qui,mois:j.mois.slice(0,7),id:j.titre_id}))};try{localStorage.setItem(CACHE,JSON.stringify(s))}catch{}return s},
+  const s={moi,noms,items,soir:so[0]?{existe:true,id:so[0].titre_id,par:so[0].par,ref:so[0].refuses}:{existe:false,id:null,par:null,ref:[]},jok:jo.map(j=>({q:j.qui,mois:j.mois.slice(0,7),id:j.titre_id})),abos:Object.fromEntries(places.map(p=>[p.qui,p.abos])),pile:pi[0]?{id:pi[0].id,reste:{g:pi[0].reste_g,l:pi[0].reste_l},idees:pi[0].idees.sort((a,b)=>a.rang-b.rang).map(i=>({id:i.id,tm:i.tmdb_id,t:i.titre,y:i.annee,m:i.minutes,k:i.genre,s:i.resume,p:i.affiche,ou:i.plateformes,lx:i.lieux,lm:1,ferme:i.ferme,match:i.titre_id,or:t.find(x=>x.id===i.titre_id)?.origine,avis:i.avis[0]?.avis??null}))}:null};try{localStorage.setItem(CACHE,JSON.stringify(s))}catch{}return s},
  async chercher(q){
   if(!q)return{titres:[]};
   const r=ok(await sb.functions.invoke("films",{body:{action:"chercher",q}}));
@@ -196,8 +234,13 @@ const D={
   if(r.erreur)throw new Error(r.erreur);
   return{titres:r.titres,info:r.titres.length?"":"Rien trouvé. Film très indépendant, ou faute de frappe ?"}},
  async ajouter(f){
-  const d=f.tm?await details(f):null;
-  ok(await sb.from("titres").insert({titre:f.t.slice(0,200),annee:f.y,minutes:d?.m??f.m,genre:f.k,envies:f.mo,resume:(f.s||"").slice(0,3000),affiche:f.p,tmdb_id:f.tm,...(d?{plateformes:d.ou,lieux:d.lieux,saisons:d.sa,lieux_maj:new Date().toISOString()}:{})}))},
+  const d=f.ou?f:f.tm?await details(f):null;
+  const l=ok(await sb.from("titres").insert({titre:f.t.slice(0,200),annee:f.y,minutes:d?.m??f.m,genre:f.k,envies:f.mo,resume:(f.s||"").slice(0,3000),affiche:f.p,tmdb_id:f.tm,...(d?{plateformes:d.ou,lieux:d.lieux,saisons:d.sa,lieux_maj:new Date().toISOString()}:{}),...(f.or?{origine:f.or}:{})}).select("id"));return l[0].id},
+ async abonner(l){ok(await sb.from("places").update({abos:l}).eq("user_id",moiId))},
+ async idees(b){const r=ok(await sb.functions.invoke("films",{body:{action:"idees",...b}}));if(!r.titres)throw new Error(r.erreur);return r.titres},
+ async empiler(l){const id=crypto.randomUUID();ok(await sb.from("piles").insert({id}));ok(await sb.from("idees").insert(l.map((f,i)=>({pile:id,rang:i,titre:f.t.slice(0,200),annee:f.y,minutes:f.m,genre:f.k,envies:f.mo,resume:(f.s||"").slice(0,3000),affiche:f.p,tmdb_id:f.tm,plateformes:f.ou,lieux:f.lieux,saisons:f.sa}))))},
+ async juger(id,avis){ok(await sb.from("avis").insert({idee_id:id,avis}))},
+ async trancher(p){return ok(await sb.rpc("trancher",{p}))},
  async lieux(id,l){ok(await sb.from("titres").update({plateformes:l,lieux:null,lieux_main:true,lieux_maj:new Date().toISOString()}).eq("id",id))},
  async avancer(id,qs,x){for(const q of qs){
   if(!x)ok(await sb.from("progres").delete().eq("titre_id",id).eq("qui",q));
@@ -208,7 +251,7 @@ const D={
   if(r.error?.code==="23505"){r.error.vanne="Trop tard, "+S.noms[autre()]+" a plongé la main en premier.";throw r.error}ok(r)},
  async joker(id){const{error}=await sb.from("jokers").insert({titre_id:id});if(error){error.vanne=error.code==="23505"?"Joker déjà grillé ce mois-ci. Bien tenté.":"Le joker n'est pas passé. Recharge et réessaie.";throw error}},
  async sauver(){
-  const t={};for(const n of ["places","titres","votes","progres","paris","soirees","jokers"])t[n]=ok(await sb.from(n).select("*"));
+  const t={};for(const n of ["places","titres","votes","progres","paris","soirees","jokers","piles","idees","avis"])t[n]=ok(await sb.from(n).select("*"));
   for(const x of t.places)delete x.user_id;
   const nomf="popcorn-maltesers-"+paris().format(new Date())+".json",f=new File([JSON.stringify({le:new Date().toISOString(),...t},null,1)],nomf,{type:"application/json"});
   const iOS=/iPhone|iPad/.test(navigator.userAgent);
@@ -245,7 +288,7 @@ async function entrer(){
   $("#main").querySelectorAll("[data-q]").forEach(b=>b.onclick=async()=>{const{error}=await sb.from("places").update({user_id:moiId}).eq("qui",b.dataset.q).is("user_id",null);if(error)toast("Raté. Réessaie.");else entrer()});return}
  places=null;await recharge();
  if(canal)sb.removeChannel(canal);let w;const maj=()=>{clearTimeout(w);w=setTimeout(()=>recharge().catch(()=>{}),250)};
- canal=sb.channel("salle").on("postgres_changes",{event:"*",schema:"public",table:"titres"},maj).on("postgres_changes",{event:"*",schema:"public",table:"votes"},maj).on("postgres_changes",{event:"*",schema:"public",table:"progres"},maj).on("postgres_changes",{event:"*",schema:"public",table:"soirees"},maj).on("postgres_changes",{event:"*",schema:"public",table:"jokers"},maj).subscribe();
+ canal=sb.channel("salle").on("postgres_changes",{event:"*",schema:"public",table:"titres"},maj).on("postgres_changes",{event:"*",schema:"public",table:"votes"},maj).on("postgres_changes",{event:"*",schema:"public",table:"progres"},maj).on("postgres_changes",{event:"*",schema:"public",table:"soirees"},maj).on("postgres_changes",{event:"*",schema:"public",table:"jokers"},maj).on("postgres_changes",{event:"*",schema:"public",table:"piles"},maj).subscribe();
  rafraichir().catch(console.error)}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&places)recharge().catch(()=>{})});
 entrer().catch(e=>{console.error(e);toast("Le film a sauté. Recharge la page.")});
